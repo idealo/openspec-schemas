@@ -58,7 +58,7 @@ tagged as `ml-research-v<N>` and published as a GitHub release. See the
 Copy the schema bundle into your project:
 
 ```bash
-cp -r openspec/schemas/ml-research <your-project>/openspec/schemas/
+cp -r openspec/schemas/ml-research <your-project>/openspec/schemas/ml-research
 ```
 
 Then point your project at it in `openspec/config.yaml`:
