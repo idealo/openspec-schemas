@@ -1,9 +1,11 @@
 name: ml-research
-version: 2
+version: 3
 description: >
   Iterative machine-learning experiment workflow that connects
   previous findings, hypotheses, implementation variants,
-  evaluation and experimental results.
+  evaluation and experimental results. Knowledge lives in three kinds of
+  specs: a capability summary, one spec per experiment (evaluation tables
+  and analysis) and one spec per implementation component.
 
 artifacts:
 
@@ -65,6 +67,11 @@ artifacts:
       - relevant hyperparameters
       - reproducibility requirements
 
+      - implementation components: which code components (scripts,
+        modules) the experiment uses or changes, each mapped to its
+        implementation spec specs/<capability>/implementation/<component>/
+        (existing spec to be modified, or new one to be created)
+
       Prefer experiments that isolate one research question.
     requires:
       - proposal
@@ -110,13 +117,18 @@ artifacts:
       that are used to run the experiments and the different runs with all parameters included.
 
       The tasks must cover:
-      1. implementation
-      2. tests
-      3. experiment execution
-      4. evaluation
-      5. creation of results.md
-      6. distilling the durable finding into the knowledge base
-         (specs/<capability-path>/spec.md) — unless the experiment
+      1. implementation spec deltas (specs/<capability>/implementation/
+         <component>/spec.md) for every component the design adds or
+         changes — written before/with the implementation
+      2. implementation
+      3. tests
+      4. experiment execution
+      5. evaluation
+      6. creation of results.md
+      7. the experiment spec (openspec/specs/<capability>/experiments/
+         <acronym>/spec.md) with evaluation tables and analysis
+      8. distilling the durable finding into the capability summary
+         (specs/<capability>/spec.md) — unless the experiment
          establishes nothing durable and the change opts out via
          skip_specs: true
 
@@ -134,30 +146,97 @@ artifacts:
   - id: specs
     generates: "specs/**/*.md"
     description: >
-      Durable, validated knowledge distilled from the experiment —
-      the findings and design decisions that survived the evidence,
-      not the hypothesis.
+      Durable knowledge in three kinds of specs: implementation specs (how
+      the experiment code looks and behaves), experiment specs (evaluation
+      tables and analysis of one experiment) and the capability summary
+      (registry, standard table, short findings).
     template: spec.md
     instruction: |
-      Capture what the experiment established as durable knowledge about
-      the system under study, as a delta against the living knowledge base
-      in openspec/specs/<capability-path>/spec.md.
+      Specs come in THREE kinds per capability. Paths (relative to
+      openspec/specs/ for main specs, to the change's specs/ for deltas):
 
-      TIMING: Unlike a normal spec, this is written POST-RESULTS, during the
-      results step — never up front. Record the DECISION / finding, never the
-      hypothesis. A finding you could not yet confirm does not belong here.
+        <capability>/spec.md                            capability summary
+        <capability>/experiments/<acronym>/spec.md      experiment spec
+        <capability>/implementation/<component>/spec.md implementation spec
+        <project>-dataset/spec.md                       single dataset spec
 
-      A refuted hypothesis is still a finding worth recording (e.g. "approach X
-      degrades OOD generalization — do not use it"). Only set skip_specs: true
-      when the experiment established nothing durable at all (pure tooling,
-      aborted run, no interpretable evidence).
+      <acronym> and <component> are kebab-case, lower case (e.g. `hd-0-3`,
+      `agent-loop`). Only `## Purpose` and the requirements survive when
+      `openspec archive` CREATES a spec from a delta — any other section in
+      a delta is dropped. Hence the write rules below.
 
-      The spec is a SUMMARY of all experiments and datasets of the
-      capability. Its sections (placed BEFORE `## Requirements`, edited in
-      openspec/specs/ directly, NOT via deltas):
+      ── 1. Implementation specs (template:
+         openspec/schemas/ml-research/templates/implementation-spec.md) ──
+      Describe HOW the experiment implementation looks, so that a reader
+      knows which code produced which numbers. One spec per code component
+      (script, module, pipeline stage), shared by all experiments that use
+      it — not one per experiment.
+
+      TIMING: these describe code, not findings — write them UP FRONT, as
+      delta in the change, together with design/implementation. Update the
+      delta if the implementation deviates while applying.
+
+      Always via delta (ADDED/MODIFIED/REMOVED/RENAMED Requirements with
+      `#### Scenario:` blocks, classic OpenSpec behaviour specs):
+      - `## Purpose` (new specs only): 2-4 sentences — what the component
+        does, its main files/functions, where it sits in the pipeline.
+      - Requirements cover, each as `### Requirement: <behaviour>` with a
+        SHALL sentence and at least one scenario:
+        * entry point / exact CLI call and the relevant arguments
+        * inputs (data, config keys, models) and outputs (files, formats,
+          columns, directories)
+        * the core algorithm / behaviour the experiment depends on
+          (prompt construction, loop, scoring, thresholds, ...)
+        * variant switches: which flag/config selects which experiment
+          variant (link the experiment acronyms)
+      Keep each requirement short; no results, no numbers from runs.
+
+      ── 2. Experiment specs (template:
+         openspec/schemas/ml-research/templates/experiment-spec.md) ──
+      One spec per `experiment` change, holding the evaluation tables and
+      the analysis (Auswertung) of that experiment as durable record.
+
+      TIMING: POST-RESULTS only. WRITE IT DIRECTLY in
+      openspec/specs/<capability>/experiments/<acronym>/spec.md (not as a
+      delta — archive would drop the tables). Sections:
+      - `## Purpose` — what was tested, 1-2 sentences.
+      - `## Overview` — table: Acronym, Descriptive Name, Type, Hypothesis
+        (verbatim from proposal.md, or "none (<reason>)"), Status
+        (supported / rejected / partially supported / no hypothesis),
+        Capability (link), Change (link to archived change), Date.
+      - `## Setup` — baseline vs. variant(s), changed/controlled variables,
+        dataset + split (link the dataset spec), seeds, model, git commit,
+        exact run commands, and links to the implementation specs used.
+      - `## Evaluation Tables` —
+        `### Standard Table` with exactly the columns of the capability
+        standard table (one row per variant of this experiment incl.
+        baselines/controls); `### Additional Metrics`; `### Slices`;
+        `### Ablations`; `### Success Criteria` (criterion from
+        evaluation.md | result | met/not met). Omit empty subsections.
+        Numbers MUST be identical to results.md (copy, never recompute).
+      - `## Analysis` — `### Observations` (facts only), `### Interpretation`,
+        `### Conclusion` (was the hypothesis supported?), `### Decision`,
+        `### Follow-up Questions`. Condensed from results.md; never rewrite
+        the hypothesis.
+      - `## Requirements` — the findings of THIS experiment in full detail
+        (same format as below, may be longer, up to ~1000 chars), evidence
+        pointing to the tables in this spec. A refuted hypothesis is a
+        finding too. Later experiments that touch this experiment do NOT
+        edit it — they reference it; only typos/link fixes are edited.
+
+      Dataset changes do not get an experiment spec; their statistics go
+      into `## Datasets` of the dataset spec. `change` (tooling) changes
+      usually only touch implementation specs.
+
+      ── 3. Capability summary (template: spec.md, shown below) ──
+      A SHORT summary of all experiments and datasets of the capability.
+      Reference sections, placed BEFORE `## Requirements`, edited in
+      openspec/specs/ directly, NOT via deltas:
 
       - `## Purpose` (new capabilities only, 50+ chars)
-      - `## Code State` — what the code does now; keep current, edit in place.
+      - `## Implementation` — 1-3 sentences on the current code state plus
+        a table `Component | Purpose | Spec` linking every implementation
+        spec of the capability. Keep current, edit in place.
       - `## Datasets` — ONLY in one dedicated dataset spec (e.g.
         `<project>-dataset`, single source). Other specs link to it instead
         of repeating it.
@@ -168,15 +247,34 @@ artifacts:
         cannot tell). Dataset changes always update this section.
       - `## Experiments` — registry, one row per experiment/variant:
         `Acronym | Descriptive Name | Type | Hypothesis (or "none") |
-        Result (1 sentence) | Change (link)`. Every experiment and model has
-        BOTH an acronym and a descriptive name; use the descriptive name in
-        prose and tables (e.g. "BERT fine-tuned (BERT-FT)").
-        Changes without hypothesis (dataset/tooling) are listed too.
-      - `## Evaluation Metrics Overview` — see below.
+        Result (1 sentence) | Experiment Spec (link) | Change (link)`.
+        Every experiment and model has BOTH an acronym and a descriptive
+        name; use the descriptive name in prose and tables (e.g. "BERT
+        fine-tuned (BERT-FT)"). Changes without hypothesis
+        (dataset/tooling) are listed too (Experiment Spec: "–").
+      - `## Evaluation Metrics Overview` — ONLY the standard table, one row
+        per evaluated variant (baselines and controls included) with the
+        fixed columns `Experiment | Variant | Setting | Scoring | Micro P |
+        Micro R | Micro F1 | Macro P | Macro R | Macro F1 | Evidence`.
+        `Variant` is written `<acronym> – <descriptive name>`, `Evidence`
+        links the experiment spec. All variants are scored on the same
+        split (test) so rows are comparable. Micro = aggregated over all
+        labels/classes; Macro = mean of per-class values over classes with
+        >=1 ground-truth occurrence (undefined = 0). Include ALL runs of ALL
+        experiments (also failed/negative ones). Multi-seed runs: mean over
+        seeds. Never omit a column; if a metric could not be computed, say
+        why in the row. Additional metrics, slices and ablations live in
+        the experiment specs, not here.
 
       `## Requirements` IS the findings list — no separate findings section.
-      Each finding is short; details (numbers, ablations, discussion) stay
-      in the archived change's results.md, which the finding links to.
+      Written as DELTA in the change's specs/<capability>/spec.md,
+      POST-RESULTS — never up front. Record the DECISION / finding, never
+      the hypothesis. A finding you could not yet confirm does not belong
+      here. A refuted hypothesis is still a finding worth recording (e.g.
+      "approach X degrades OOD generalization — do not use it"). Only set
+      skip_specs: true when the change established nothing durable at all
+      AND changed no implementation spec (pure tooling, aborted run, no
+      interpretable evidence).
 
       Delta operations (## headers, exactly as written):
       - **ADDED Requirements**: a newly established finding
@@ -186,36 +284,22 @@ artifacts:
         (include **Reason** and **Migration**)
       - **RENAMED Requirements**: FROM:/TO: header rename only
 
-      Each finding (keep it under ~500 characters in total):
+      Each finding in the summary (keep it under ~500 characters in total):
       - `### Requirement: Finding: <the finding as a short statement>` — the
         header itself is the finding and the stable identity that
         MODIFIED/REMOVED/RENAMED match on. The `Requirement:` prefix is
         required by `openspec validate`.
       - ONE sentence with the resulting decision, containing MUST/SHALL
         (required by the parser).
-      - One `#### Evidence: <descriptive name>` block per supporting change:
+      - One `#### Evidence: <descriptive name>` block per supporting
+        experiment:
         - **WHEN** <what was tried, on which data/split, one line>
         - **THEN** <key number(s) that established it, one line> —
-          [<change>](../../changes/archive/<date>-<change>/results.md)
-      - Also add/update the change's row in `## Experiments`.
-
-      Skip the finding only for changes that establish nothing durable
-      (skip_specs: true). Dataset changes still update `## Datasets`.
-
-      `## Evaluation Metrics Overview` has two parts:
-      1. **Standard table (mandatory)** — one row per evaluated variant
-         (baselines and controls included) with the fixed columns
-         `Experiment | Variant | Setting | Scoring | Micro P | Micro R |
-         Micro F1 | Macro P | Macro R | Macro F1 | Evidence`. `Variant`
-         is written `<acronym> – <descriptive name>`. All variants are
-         scored on the same split (test) so rows are comparable. Micro =
-         aggregated over all labels/classes; Macro = mean of per-class
-         values over classes with >=1 ground-truth occurrence (undefined = 0).
-         Include ALL runs of ALL experiments (also failed/negative ones).
-         Multi-seed runs: mean over seeds. Never omit a column; if a metric
-         could not be computed, say why in the row instead of leaving it out.
-      2. **Additional metrics** — free-form `Run | Metric | Value | Evidence`
-         rows for experiment-specific numbers (deltas, CIs, ablations, cost).
+          [<acronym>](experiments/<acronym>/spec.md)
+          (dataset/tooling changes without experiment spec link
+          ../../changes/archive/<date>-<change>/results.md instead)
+      - Also add/update the change's rows in `## Experiments` and
+        `## Evaluation Metrics Overview`.
     requires:
       - evaluation
 
@@ -251,10 +335,23 @@ apply:
     5. Decision
     6. Follow-up questions
 
-    Then distil the durable finding into the knowledge delta at
-    specs/<capability-path>/spec.md (the specs artifact), linking this
-    change as evidence — unless the change opted out via skip_specs: true.
-    The delta is synced into openspec/specs/ at archive time.
+    Keep the implementation spec deltas
+    (specs/<capability>/implementation/<component>/spec.md) in sync with
+    the code you write: if the implementation deviates from the delta,
+    update the delta.
+
+    Then, for `experiment` changes, write the experiment spec DIRECTLY in
+    openspec/specs/<capability>/experiments/<acronym>/spec.md (evaluation
+    tables and analysis, numbers copied from results.md; template
+    openspec/schemas/ml-research/templates/experiment-spec.md) and update
+    the capability summary's reference sections (`## Implementation`,
+    `## Experiments`, `## Evaluation Metrics Overview`) in place.
+
+    Finally distil the durable finding into the knowledge delta at
+    specs/<capability>/spec.md (the specs artifact), linking the
+    experiment spec as evidence — unless the change opted out via
+    skip_specs: true. Deltas are synced into openspec/specs/ at archive
+    time.
 
     Never change the original hypothesis after seeing the results
     (if the change has no hypothesis, say so in the Conclusion).

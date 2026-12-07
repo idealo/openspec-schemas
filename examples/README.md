@@ -10,7 +10,9 @@ specific result.
 - [`add-dropout-regularization/evaluation.md`](add-dropout-regularization/evaluation.md) — micro/macro metrics, a fixed evaluation setting, and success **and** falsification conditions defined before running anything
 - [`add-dropout-regularization/tasks.md`](add-dropout-regularization/tasks.md) — executable checklist, including the exact commands run
 - [`add-dropout-regularization/results.md`](add-dropout-regularization/results.md) — standard metrics table first, then Results → Observations → Interpretation → Conclusion → Decision → Follow-ups
-- [`specs/model-training/spec.md`](specs/model-training/spec.md) — the capability summary after archiving: Experiments registry, standard metrics table, and the short finding
+- [`specs/model-training/spec.md`](specs/model-training/spec.md) — the capability summary after archiving: Implementation table, Experiments registry, standard metrics table, and the short finding
+- [`specs/model-training/experiments/hd-0-3/spec.md`](specs/model-training/experiments/hd-0-3/spec.md) — the experiment spec: setup, evaluation tables (standard, additional, slices, success criteria) and the analysis
+- [`specs/model-training/implementation/classification-head/spec.md`](specs/model-training/implementation/classification-head/spec.md) — the implementation spec: entry point and the dropout switch the experiment depends on
 - [`specs/text-classifier-dataset/spec.md`](specs/text-classifier-dataset/spec.md) — the single dataset spec that every other spec links to for `## Datasets`
 
 The interesting part: the hypothesis is **rejected** by its own

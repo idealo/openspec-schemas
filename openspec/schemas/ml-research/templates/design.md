@@ -16,6 +16,15 @@
 
 <!-- What must remain identical? -->
 
+## Implementation Components
+
+<!--
+Code components used or changed, each with its implementation spec:
+| Component | Files | New / Modified / Unchanged | Implementation spec |
+|---|---|---|---|
+| agent-loop | labeler/agent.py | Modified | specs/<capability>/implementation/agent-loop/spec.md |
+-->
+
 ## Model
 
 ## Dataset
